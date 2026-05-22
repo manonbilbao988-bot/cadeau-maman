@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Heart Landing</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Playfair+Display:ital,wght@0,400;1,400&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:#08000d;overflow:hidden;font-family:'Courier Prime',monospace;}
+
+  /* ── LOADING ── */
+  #load-screen{
+    position:fixed;inset:0;background:#08000d;z-index:40;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:1.4rem;transition:opacity .8s;
+  }
+  .ld-title{color:#ff69b4;font-size:.7rem;letter-spacing:.28em;opacity:.5;}
+  .ld-row{display:flex;align-items:center;gap:1.2rem;width:min(300px,75vw);}
+  .ld-track{flex:1;height:1px;background:rgba(255,105,180,.12);}
+  .ld-fill{height:100%;width:0%;background:#ff69b4;box-shadow:0 0 8px #ff69b4,0 0 22px rgba(255,105,180,.4);}
+  .ld-pct{color:#ff69b4;font-size:.72rem;letter-spacing:.1em;min-width:3.5ch;text-align:right;}
+  .ld-log{color:rgba(255,105,180,.38);font-size:.6rem;letter-spacing:.13em;height:1em;}
+
+  /* ── BUTTON ── */
+  #btn-screen{
+    position:fixed;inset:0;background:#08000d;z-index:30;
+    display:none;flex-direction:column;align-items:center;justify-content:center;
+    opacity:0;transition:opacity .8s;
+  }
+  #btn-screen.on{display:flex;}
+  #btn-screen>p{color:#ff69b4;font-size:.72rem;letter-spacing:.25em;margin-bottom:2rem;opacity:.45;}
+
+  .hk-btn{
+    font-family:'Courier Prime',monospace;font-size:1rem;letter-spacing:.3em;
+    color:#ff69b4;background:transparent;border:1px solid #ff69b4;
+    padding:1rem 2.5rem;cursor:pointer;position:relative;transition:all .3s;text-transform:uppercase;
+  }
+  .hk-btn::before,.hk-btn::after{
+    content:'';position:absolute;width:8px;height:8px;border-color:#ff69b4;border-style:solid;
+  }
+  .hk-btn::before{top:-3px;left:-3px;border-width:2px 0 0 2px;}
+  .hk-btn::after{bottom:-3px;right:-3px;border-width:0 2px 2px 0;}
+  .hk-btn:hover{background:rgba(255,105,180,.1);box-shadow:0 0 20px rgba(255,105,180,.4);color:#ffb6d9;border-color:#ffb6d9;}
+
+  /* ── HEART ── */
+  #heart-screen{position:fixed;inset:0;background:#08000d;z-index:20;display:none;}
+  #heart-screen.on{display:block;}
+  #c{display:block;}
+
+  /* ── MAMAN ── */
+  #maman{
+    position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+    font-family:'Playfair Display',serif;font-size:clamp(2rem,6vw,4.5rem);
+    color:#fff;letter-spacing:.35em;
+    text-shadow:0 0 20px #ff69b4,0 0 60px rgba(255,80,150,.5);
+    opacity:0;transition:opacity 2.5s;pointer-events:none;z-index:21;
+  }
+
+  /* ── NEW PAGE ── */
+  #new-page{
+    position:fixed;inset:0;background:#08000d;z-index:22;
+    display:flex;align-items:center;justify-content:center;
+    clip-path:polygon(100% 0,100% 0,100% 100%,100% 100%);
+  }
+  .ltr{max-width:min(560px,88vw);padding:2rem;text-align:center;}
+  .ltr h1{
+    font-family:'Playfair Display',serif;font-size:clamp(2rem,5vw,3.5rem);
+    color:#fff;font-style:italic;text-shadow:0 0 30px #ff69b4;margin-bottom:2rem;
+  }
+  .ltr p{font-family:'Playfair Display',serif;font-size:clamp(.9rem,2.2vw,1.2rem);line-height:2;color:#ffb6d9;}
+  .ltr em{color:#ff69b4;font-style:italic;}
+  .ltr .sign{
+    display:block;margin-top:2.5rem;
+    font-family:'Playfair Display',serif;font-style:italic;
+    font-size:clamp(1.2rem,3vw,2rem);color:#ff69b4;
+    text-shadow:0 0 20px rgba(255,105,180,.6);
+  }
+
+  /* ── SURF CANVAS ── */
+  #surf-c{position:fixed;inset:0;z-index:25;pointer-events:none;display:none;}
+  #surf-c.on{display:block;}
+</style>
+</head>
+<body>
+
+<!-- Musique : place "music.mp3" (Gabriel's Oboe – Morricone) dans le même dossier -->
+<audio id="bgm" src="music.mp3" loop preload="auto"></audio>
+
+<!-- LOADING -->
+<div id="load-screen">
+  <div class="ld-title">[ CHARGEMENT DU SYSTÈME ]</div>
+  <div class="ld-row">
+    <div class="ld-track"><div class="ld-fill" id="ld-fill"></div></div>
+    <div class="ld-pct" id="ld-pct">0%</div>
+  </div>
+  <div class="ld-log" id="ld-log">&nbsp;</div>
+</div>
+
+<!-- BUTTON -->
+<div id="btn-screen">
+  <p>[ SYSTÈME PRÊT ]</p>
+  <button class="hk-btn" onclick="launch()">Initialiser</button>
+</div>
+
+<!-- HEART -->
+<div id="heart-screen"><canvas id="c"></canvas></div>
+<div id="maman">MAMAN</div>
+
+<!-- FINAL PAGE -->
+<div id="new-page">
+  <div class="ltr">
+    <h1>Maman,</h1>
+    <p>
+      "Les bras d'une mère sont faits de tendresse ; les enfants y dorment en sécurité."
+    </p>
+    <span class="sign">Je t'aime. ❤️</span>
+    <div style="margin-top:2.5rem;">
+      <button class="hk-btn" onclick="location.reload()"
+        style="font-size:.78rem;padding:.75rem 2rem;letter-spacing:.2em;">
+        ↩ Recommencer
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- SURF CANVAS -->
+<canvas id="surf-c"></canvas>
+
+<script>
+// ══════════════════════════════════════
+// IMAGE SURFEUR (fichier externe)
+// ══════════════════════════════════════
+const SURFER_SRC = 'surfer.png';
+const surferImg = new Image();
+let surferLoaded = false;
+surferImg.onload = () => { surferLoaded = true; };
+surferImg.src = SURFER_SRC;
+
+// ══════════════════════════════════════
+// LOADING BAR  (~4.6 s)
+// ══════════════════════════════════════
+(function(){
+  const fill  = document.getElementById('ld-fill');
+  const pct   = document.getElementById('ld-pct');
+  const log   = document.getElementById('ld-log');
+  const ls    = document.getElementById('load-screen');
+  const btn   = document.getElementById('btn-screen');
+  const MSGS  = [
+    'Chargement du module...',
+    'Calibration ...',
+    'Compilation...',
+    'Vérification...',
+    'Synchronisation...',
+    'Préparation...',
+    'Optimisation...',
+    'Finalisation...',
+  ];
+  const TOTAL=4600, TICK=50, STEPS=TOTAL/TICK;
+  let step=0, msgI=0;
+  const msgTimer=setInterval(()=>{log.textContent=MSGS[msgI%MSGS.length];msgI++;},575);
+  const timer=setInterval(()=>{
+    step++;
+    const t=step/STEPS;
+    const e=t<.5?2*t*t:-1+(4-2*t)*t;
+    const jitter=(Math.random()-.5)*1.8;
+    const p=Math.min(Math.max(e*100+jitter,0),step>=STEPS?100:99.3);
+    fill.style.width=p+'%'; pct.textContent=Math.floor(p)+'%';
+    if(step>=STEPS){
+      clearInterval(timer);clearInterval(msgTimer);
+      fill.style.width='100%';pct.textContent='100%';log.textContent='[ PRÊT ]';
+      setTimeout(()=>{
+        ls.style.opacity='0';
+        setTimeout(()=>{
+          ls.style.display='none';
+          btn.classList.add('on');
+          setTimeout(()=>btn.style.opacity='1',50);
+        },800);
+      },400);
+    }
+  },TICK);
+})();
+
+// ══════════════════════════════════════
+// HEART
+// ══════════════════════════════════════
+const COL=6.5,ROW=10,FSZ=8.5;
+const TXT='i love you ';
+const HACK='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789@#$%&*♥';
+const MAXD=3000;
+
+const OC=document.createElement('canvas');
+OC.width=OC.height=400;
+const octx=OC.getContext('2d');
+octx.fillStyle='#fff';
+octx.beginPath();
+for(let i=0;i<=3000;i++){
+  const t=i/3000*Math.PI*2;
+  const hx=16*Math.sin(t)**3;
+  const hy=13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t);
+  const x=200+hx*9,y=190-hy*9;
+  i?octx.lineTo(x,y):octx.moveTo(x,y);
+}
+octx.closePath();octx.fill();
+const OCPX=octx.getImageData(0,0,400,400).data;
+
+let HS=0;
+function inside(px,py){
+  const s=288/HS;
+  const ox=0|200+px*s+.5,oy=0|190+py*s+.5;
+  if(ox<0||ox>=400||oy<0||oy>=400)return false;
+  return OCPX[(oy*400+ox)*4+3]>128;
+}
+
+let W,H,cv,cx2,cells=[],heartDone=false;
+
+function build(){
+  cells=[];
+  HS=Math.min(W,H)*0.78;
+  const cX=W/2,cY=H/2;
+  const cM=Math.ceil(HS/COL/2)+5,rM=Math.ceil(HS/ROW/2)+5;
+  let ci=0;
+  for(let r=-rM;r<=rM;r++) for(let c=-cM;c<=cM;c++){
+    const px=c*COL,py=r*ROW;
+    if(!inside(px,py))continue;
+    const l=0|Math.random()*3;
+    const b=l===0?0.12+Math.random()*.13:l===1?0.35+Math.random()*.25:0.68+Math.random()*.32;
+    cells.push({
+      x:cX+px,y:cY+py,ch:TXT[ci%TXT.length],l,
+      tA:b,sz:FSZ*(0.84+l*.07+Math.random()*.13),
+      st:0,dp:'',al:0,sL:3+(0|Math.random()*9),sT:0,dl:0,
+      pO:Math.random()*Math.PI*2,pS:5e-4+Math.random()*1.3e-3
+    });
+    ci++;
+  }
+  cells.sort((a,b)=>a.l-b.l);
+}
+
+function initCells(){
+  heartDone=false;
+  cells.forEach(c=>{c.dl=Math.random()*MAXD;c.st=0;c.al=0;c.dp='';c.sL=3+(0|Math.random()*9);c.sT=0;});
+}
+
+const rch=()=>HACK[0|Math.random()*HACK.length];
+let t0=null;
+
+function draw(ts){
+  if(!t0)t0=ts;
+  const el=ts-t0;
+  cx2.clearRect(0,0,W,H);
+  const g=cx2.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.min(W,H)*.52);
+  g.addColorStop(0,'rgba(255,0,100,0.13)');g.addColorStop(1,'rgba(0,0,0,0)');
+  cx2.fillStyle=g;cx2.fillRect(0,0,W,H);
+
+  let all=true;
+  for(const c of cells){
+    const dt=el-c.dl;
+    if(dt<0){all=false;continue;}
+    if(c.st===0){c.st=1;c.dp=rch();}
+    if(c.st===1){
+      all=false;c.sT+=16;
+      if(c.sT>=55){c.sT=0;c.sL--;c.dp=c.sL>0?rch():c.ch;if(c.sL<=0)c.st=2;}
+      c.al=Math.min(c.al+0.11,c.tA);
+    }
+    if(c.st===2){c.dp=c.ch;c.al=Math.min(c.al+0.04,c.tA);}
+    const pulse=0.86+0.14*Math.sin(ts*c.pS+c.pO);
+    const a=c.al*pulse;
+    let r,gv,b;
+    if(c.st===1){r=255;gv=200;b=230;}
+    else{r=205+c.l*17;gv=45+c.l*28;b=125+c.l*22;}
+    cx2.save();
+    cx2.font=`${c.sz}px 'Courier Prime',monospace`;
+    cx2.fillStyle=`rgba(${r},${gv},${b},${a.toFixed(3)})`;
+    cx2.fillText(c.dp,c.x,c.y);
+    cx2.restore();
+  }
+
+  if(all&&!heartDone){
+    heartDone=true;
+    setTimeout(()=>document.getElementById('maman').style.opacity='1',400);
+    setTimeout(startSurf,5400);
+  }
+  requestAnimationFrame(draw);
+}
+
+// ══════════════════════════════════════
+// WAVE SURFER
+// ══════════════════════════════════════
+const SC=document.getElementById('surf-c');
+const scx=SC.getContext('2d');
+const SURF_DUR=3200;
+const AMP=60,FREQ=0.013,WSPEED=0.006;
+let sT0=null;
+
+function waveX(y,bx,t){
+  return bx
+    +AMP       *Math.sin(y*FREQ       +t*WSPEED)
+    +AMP*.35   *Math.sin(y*FREQ*2.3   +t*WSPEED*1.7+1.2);
+}
+
+function buildClip(bx,t){
+  const np=80;
+  const pts=[`${W}px 0px`,`${W}px ${H}px`];
+  for(let i=np;i>=0;i--){
+    const y=H*i/np;
+    const wx=waveX(y,bx,t);
+    pts.push(`${Math.max(-15,wx).toFixed(1)}px ${y.toFixed(1)}px`);
+  }
+  return `polygon(${pts.join(',')})`;
+}
+
+function startSurf(){
+  SC.width=W;SC.height=H;SC.classList.add('on');
+  requestAnimationFrame(surfDraw);
+}
+
+// Dimensions de l'image surfeur (1400×787 px originale → on affiche en ~170×96)
+const SW=170, SH=96;
+
+function drawSurfer(x,y){
+  scx.save();
+  scx.translate(x,y);
+  scx.rotate(-0.18); // légère inclinaison vers la vague
+
+  if(surferLoaded){
+    // Mode "screen" : le fond noir de l'image devient transparent
+    scx.globalCompositeOperation='screen';
+    // Centré sur le point de contact avec la vague
+    scx.drawImage(surferImg,-SW/2,-SH*.75,SW,SH);
+    scx.globalCompositeOperation='source-over';
+  } else {
+    scx.font='52px serif';
+    scx.textAlign='center';
+    scx.fillText('🏄',0,12);
+  }
+
+  // Éclaboussures
+  for(let i=0;i<8;i++){
+    const sx=SW*.15+Math.random()*SW*.45;
+    const sy=(Math.random()-.4)*SH*.3;
+    scx.beginPath();
+    scx.arc(sx,sy,Math.random()*2.8+.4,0,Math.PI*2);
+    scx.fillStyle=`rgba(255,200,230,${(Math.random()*.6+.1).toFixed(2)})`;
+    scx.fill();
+  }
+  scx.restore();
+}
+
+function surfDraw(ts){
+  if(!sT0)sT0=ts;
+  const p=Math.min((ts-sT0)/SURF_DUR,1);
+  const e=p<.5?2*p*p:-1+(4-2*p)*p;
+
+  scx.clearRect(0,0,W,H);
+
+  const bx=(W+AMP*2)-(W+AMP*5)*e;
+
+  // Clip de la nouvelle page
+  document.getElementById('new-page').style.clipPath=buildClip(bx,ts);
+
+  // ── Vague ──
+  scx.beginPath();
+  for(let y=0;y<=H;y+=3){const wx=waveX(y,bx,ts);y===0?scx.moveTo(wx,y):scx.lineTo(wx,y);}
+
+  // Halo large (très atténué)
+  scx.save();
+  scx.strokeStyle='rgba(255,130,195,0.07)';
+  scx.lineWidth=28;
+  scx.shadowColor='#ff69b4';scx.shadowBlur=14;
+  scx.stroke();
+
+  // Crête fine et discrète
+  scx.strokeStyle='rgba(255,200,230,0.55)';
+  scx.lineWidth=1.6;scx.shadowBlur=5;
+  scx.stroke();
+  scx.restore();
+
+  // Quelques bulles subtiles
+  for(let i=0;i<4;i++){
+    const fy=Math.random()*H;
+    const fx=waveX(fy,bx,ts)+(Math.random()-.5)*14;
+    scx.beginPath();scx.arc(fx,fy,Math.random()*2+.3,0,Math.PI*2);
+    scx.fillStyle=`rgba(255,210,235,${(Math.random()*.3+.05).toFixed(2)})`;
+    scx.fill();
+  }
+
+  // Surfeur sur la crête
+  if(p>.03&&p<.97){
+    const sy=H*.28;
+    const sx=waveX(sy,bx,ts);
+    if(sx>-100&&sx<W+100) drawSurfer(sx,sy);
+  }
+
+  if(p<1) requestAnimationFrame(surfDraw);
+  else{
+    SC.classList.remove('on');
+    document.getElementById('new-page').style.clipPath='inset(0)';
+  }
+}
+
+// ══════════════════════════════════════
+// LAUNCH
+// ══════════════════════════════════════
+function launch(){
+  document.getElementById('bgm').play().catch(()=>{});
+  const btn=document.getElementById('btn-screen');
+  const hs=document.getElementById('heart-screen');
+  btn.style.opacity='0';
+  setTimeout(()=>{
+    btn.classList.remove('on');
+    hs.classList.add('on');
+    cv=document.getElementById('c');
+    cx2=cv.getContext('2d');
+    W=cv.width=window.innerWidth;H=cv.height=window.innerHeight;
+    window.addEventListener('resize',()=>{W=cv.width=window.innerWidth;H=cv.height=window.innerHeight;build();initCells();});
+    build();initCells();
+    requestAnimationFrame(draw);
+  },800);
+}
+</script>
+</body>
+</html>
